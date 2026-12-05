@@ -1,0 +1,20 @@
+{
+  "name": "ownercode",
+  "version": "0.29.0-free",
+  "description": "Organizes any project: rules for your agent, a docs folder, a task list with an optional web page, and nine safety guards.",
+  "author": {
+    "name": "Dirty Work Software"
+  },
+  "homepage": "https://ownercode.dev",
+  "license": "PolyForm-Shield-1.0.0",
+  "skills": "./skills/",
+  "hooks": "./hooks/codex-hooks.json",
+  "interface": {
+    "displayName": "Ownercode",
+    "shortDescription": "Rules, tasks and safety guards for any project",
+    "capabilities": [
+      "Instructions",
+      "Lifecycle hooks"
+    ]
+  }
+}

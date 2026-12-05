@@ -1,0 +1,18 @@
+{
+  "name": "ownercode",
+  "version": "0.29.0-free",
+  "description": "Organizes any project: rules for your agent, a docs folder, a task list with an optional web page, and nine safety guards.",
+  "author": {
+    "name": "Dirty Work Software"
+  },
+  "homepage": "https://ownercode.dev",
+  "license": "PolyForm-Shield-1.0.0",
+  "userConfig": {
+    "task_page": {
+      "type": "boolean",
+      "title": "Show my tasks on a web page",
+      "description": "On: Claude keeps a private web page (an Artifact) that shows what is being worked on, what is next and what waits on you, and gives you its link. Off: no page; the task list stays in the project folder.",
+      "default": true
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "ownercode",
+  "owner": {
+    "name": "Dirty Work Software"
+  },
+  "plugins": [
+    {
+      "name": "ownercode",
+      "source": "./plugins/ownercode-free",
+      "description": "Organizes any project: rules for your agent, a docs folder, a task list with an optional web page, and nine safety guards."
+    }
+  ]
+}
