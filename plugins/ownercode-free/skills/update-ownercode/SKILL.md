@@ -55,7 +55,7 @@ the settings, `docs/`, `tasks/README.md`) change only when this runs.
 | video | marketing-video |
 | worker-endpoint | build-backend |
 | setup | start (its first step) |
-| lane (agent) | builder |
+| lane (agent), builder (agent, until 0.29.0) | builder-light (routine building) or builder-heavy (hard building, tricky bugs) |
 | critic (agent) | final-review |
 | goldfish-* (agents) | plan-review-* |
 | security-hunter, security-refuter (agents) | security-finder, security-double-check |

@@ -2,6 +2,14 @@
 
 Newest first. Each release says what changed and what you must do. After an update, ask the agent: "What changed in Ownercode Free, and what must I do?"
 
+## 0.30.0-free (2026-12-04)
+
+### For you, the owner
+- **Old helper names are updated for you.** When you update a project, the update step now also renames the old build helper to its two new kinds, one for routine work and one for hard work. <!-- paid/skills/update-ownercode/SKILL.md -->
+
+### What you must do
+- Nothing. Update the plugin as usual.
+
 ## 0.29.0-free (2026-12-03)
 
 ### For you, the owner
