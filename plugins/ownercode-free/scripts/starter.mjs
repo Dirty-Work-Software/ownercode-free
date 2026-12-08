@@ -12,6 +12,12 @@
 // matches its base copy was never touched, so a new version may replace it.
 // A file that differs was edited, and sync only shows what the kit changed.
 // It never deletes a file, and never restores one the owner deleted.
+//
+// One exception to "edited means hands off": a file with a kit-rules block (AGENTS.md, between the
+// ownercode:kit-rules start and end markers). The block is the kit's, so sync replaces it whole and keeps
+// every line outside it. An edit inside the block is still the owner's: sync stops on that file instead.
+// Why (task 104, 2026-12-06): every project fills in its AGENTS.md, so every AGENTS.md counted as edited, and a
+// kit rule fix (the best-of-both question rule) never reached projects that had it in an older form.
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
@@ -46,10 +52,28 @@ function diff(fromLabel, from, to) {
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 
-function apply(starter, project) {
-  const report = { written: [], kept: [], conflicts: [] };
-  for (const f of files(starter)) {
-    const next = read(join(starter, f));
+// Files the starter app carries that an existing project gets too, once it can run them (it lists the needed package in
+// its package.json). The one copy lives in the app: <plugin>/reference-build/<file>. A plugin without the app (Free) adds none.
+const APP_FILES = [['tests/unit/contrast.test.ts', 'vitest']];
+function appFiles(project, plugin = PLUGIN) {
+  let pkg = {};
+  try { pkg = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8')); } catch { return []; }
+  const have = { ...pkg.dependencies, ...pkg.devDependencies };
+  return APP_FILES.filter(([f, needs]) => needs in have && existsSync(join(plugin, 'reference-build', f))).map(([f]) => [f, join(plugin, 'reference-build', f)]);
+}
+
+const KIT_START = /<!-- ownercode:kit-rules:start[^]*?-->/, KIT_END = '<!-- ownercode:kit-rules:end -->';
+function kitBlock(buf) {
+  if (buf === null) return null;
+  const s = buf.toString('utf8'), m = s.match(KIT_START), e = s.indexOf(KIT_END);
+  if (!m || e < m.index) return null;
+  return { before: s.slice(0, m.index), block: s.slice(m.index, e + KIT_END.length), after: s.slice(e + KIT_END.length) };
+}
+
+function apply(starter, project, extra = []) {
+  const report = { written: [], kept: [], conflicts: [], blocks: [] };
+  for (const [f, src] of [...files(starter).map((x) => [x, join(starter, x)]), ...extra]) {
+    const next = read(src);
     const base = read(join(project, STATE, 'base', f));
     const cur = read(join(project, f));
     if (same(next, base)) continue;                           // kit did not change it
@@ -61,7 +85,14 @@ function apply(starter, project) {
     } else if (same(cur, next)) {
       put(join(project, STATE, 'base', f), next);             // already matches
     } else {
-      report.conflicts.push({ f, diff: base ? diff('kit version you have', base, next) : diff('your file', cur, next) });
+      const [n, c, b] = [kitBlock(next), kitBlock(cur), kitBlock(base)];
+      if (n && c && (!b || c.block === b.block)) {             // the kit's block, untouched: replace only it
+        put(join(project, f), c.before + n.block + c.after);
+        put(join(project, STATE, 'base', f), next);
+        report.blocks.push(f);
+        continue;
+      }
+      report.conflicts.push({ f, inBlock: Boolean(n && c), diff: base ? diff('kit version you have', base, next) : diff('your file', cur, next) });
     }
   }
   return report;
@@ -107,14 +138,17 @@ function run(cmd, args) {
     return 1;
   }
   for (const f of cmd === 'sync' ? renameOld(starter, project) : []) console.log(`renamed   ${f} (ownercode-pro is now ownercode)`);
-  const r = apply(starter, project);
+  const r = apply(starter, project, cmd === 'sync' ? appFiles(project) : []);
   // Only a finished sync counts as current, so the session-start reminder
   // keeps coming back until every changed file is merged or accepted.
   if (!r.conflicts.length) put(join(project, STATE, 'version'), version() + '\n');
   for (const f of r.written) console.log(`wrote     ${f}`);
+  for (const f of r.blocks) console.log(`updated   ${f} (the kit's rules block; your lines outside it are kept)`);
   for (const f of r.kept) console.log(`skipped   ${f} (you deleted it; not restored)`);
   for (const c of r.conflicts) {
     console.log(`\nCHANGED BY YOU, NOT OVERWRITTEN: ${c.f}`);
+    if (c.inBlock) console.log('An edit inside the kit-rules block. Move it above the start marker (into "This project\'s own rules"), put the kit\'s block back as it was, then run sync again.');
+    else if (kitBlock(read(join(starter, c.f))) && !kitBlock(read(join(project, c.f)))) console.log('Your copy has no kit-rules block yet. The update-ownercode skill moves it to the new layout once: your own lines above the block, the kit\'s block below.');
     console.log(c.diff || '(no text difference)');
   }
   if (r.conflicts.length) {
@@ -122,7 +156,7 @@ function run(cmd, args) {
     console.log('Merge the kit lines you want by hand, then run: node <plugin>/scripts/starter.mjs accept <file>');
     return 1;
   }
-  console.log(r.written.length ? `Ownercode starter ${version()} is in place.` : `Up to date: Ownercode starter ${version()}.`);
+  console.log(r.written.length || r.blocks.length ? `Ownercode starter ${version()} is in place.` : `Up to date: Ownercode starter ${version()}.`);
   return 0;
 }
 
@@ -160,6 +194,20 @@ function selftest() {
     r = apply(v2, p);
     check(!r.conflicts.length && !r.written.length, 'sync kept reporting a file after accept');
 
+    // The kit-rules block: replaced whole, the owner's lines outside it kept; an edit inside it stops sync.
+    const k1 = join(tmp, 'k1'), k2 = join(tmp, 'k2'), kp = join(tmp, 'kitblock');
+    const S = '<!-- ownercode:kit-rules:start. kit -->', E = '<!-- ownercode:kit-rules:end -->';
+    put(join(k1, 'AGENTS.md'), `# NAME\nsummary\n${S}\nkit rule 1\n${E}\n`); put(join(k2, 'AGENTS.md'), `# NAME\nsummary\n${S}\nkit rule 1, better\n${E}\n`);
+    apply(k1, kp);
+    writeFileSync(join(kp, 'AGENTS.md'), `# Shine\nwe clean windows\n${S}\nkit rule 1\n${E}\nmy note\n`);
+    r = apply(k2, kp);
+    check(String(read(join(kp, 'AGENTS.md'))) === `# Shine\nwe clean windows\n${S}\nkit rule 1, better\n${E}\nmy note\n` && r.blocks.join() === 'AGENTS.md' && !r.conflicts.length, 'sync did not replace only the kit-rules block');
+    check(!apply(k2, kp).blocks.length, 'sync kept replacing a kit-rules block that was current');
+    const k3 = join(tmp, 'k3'); put(join(k3, 'AGENTS.md'), `# NAME\nsummary\n${S}\nkit rule 1, best\n${E}\n`);
+    writeFileSync(join(kp, 'AGENTS.md'), `# Shine\n${S}\nkit rule 1, better, and mine\n${E}\n`);
+    r = apply(k3, kp);
+    check(String(read(join(kp, 'AGENTS.md'))) === `# Shine\n${S}\nkit rule 1, better, and mine\n${E}\n` && r.conflicts[0]?.inBlock, 'SYNC OVERWROTE AN OWNER EDIT inside the kit-rules block');
+
     // The old plugin name: renamed in the owner's file and its base copy; an untouched file then takes the new kit text.
     const v3 = join(tmp, 'v3'), q = join(tmp, 'renamed');
     put(join(v1, 'CLAUDE.md'), 'run /ownercode-pro:tasks next\n'); put(join(v3, 'CLAUDE.md'), 'run /ownercode:tasks next, then ship\n');
@@ -173,6 +221,18 @@ function selftest() {
     check(String(read(join(q, 'CLAUDE.md'))) === 'run /ownercode:tasks next, then ship\n', 'sync did not replace an untouched file after the rename');
     check(String(read(join(q, '.claude/settings.json'))).includes('"ownercode@ownercode":true},"env":{"MINE":"1"}') && !r.conflicts.length, 'sync lost an owner edit in a renamed file');
     check(String(read(join(q, 'docs/notes.md'))) === 'see .ownercode-pro/ship.json and /ownercode:ship\n', 'sync renamed the .ownercode-pro/ folder');
+
+    // A file from the app: a project that lists vitest gets it, one without does not, a plugin without the app adds none,
+    // and an edited copy is never overwritten.
+    const plug = join(tmp, 'plug'), app = join(tmp, 'app'), bare = join(tmp, 'bare'), test = 'tests/unit/contrast.test.ts';
+    put(join(plug, 'reference-build', test), 'test 1\n');
+    put(join(app, 'package.json'), '{"devDependencies":{"vitest":"1"}}'); put(join(bare, 'package.json'), '{"dependencies":{"astro":"1"}}');
+    check(appFiles(app, plug).length === 1 && !appFiles(bare, plug).length && !appFiles(app, join(tmp, 'nowhere')).length, 'sync did not limit the app test to a project with vitest');
+    apply(v1, app, appFiles(app, plug));
+    check(String(read(join(app, test))) === 'test 1\n', 'sync did not write the app test');
+    put(join(plug, 'reference-build', test), 'test 2\n'); writeFileSync(join(app, test), 'my pairs\n');
+    r = apply(v1, app, appFiles(app, plug));
+    check(r.conflicts.some((c) => c.f === test) && String(read(join(app, test))) === 'my pairs\n', 'sync overwrote an edited app test');
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   if (!fail.length) return 0;
   console.error(`STARTER SYNC: ${fail.length} problem(s).`);

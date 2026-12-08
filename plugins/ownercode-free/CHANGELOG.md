@@ -2,6 +2,33 @@
 
 Newest first. Each release says what changed and what you must do. After an update, ask the agent: "What changed in Ownercode Free, and what must I do?"
 
+## 0.33.0-free (2026-12-07)
+
+### For you, the owner
+- **Ownercode has an icon.** The Dirty Work Software mark shows next to it in the Claude app's plugin list. <!-- paid/free-pack/icon.png -->
+
+### What you must do
+- Nothing. Update the plugin as usual.
+
+## 0.32.0-free (2026-12-07)
+
+### Behind the scenes
+- Nothing changes in Ownercode Free in this release; the version moves with Pro. <!-- scripts/paid.mjs -->
+
+### What you must do
+- Nothing. Update the plugin as usual.
+
+## 0.31.0-free (2026-12-07)
+
+### For you, the owner
+- **Rule fixes now reach the projects you already have.** Your AGENTS.md has your own part on top (with a new "This project's own rules" section, which wins) and the kit's rules in a marked block below. Each update replaces only the kit's block and keeps every line of yours. The first update after this one moves your AGENTS.md to the new layout once. <!-- paid/free-pack/starter/AGENTS.md, paid/package-scripts/starter.mjs -->
+- **Claude project threads see your project's rules and updates** as soon as the repo turns up in the thread, and the first question of a session is checked against your project's question rule before it reaches you. <!-- paid/hooks/repo-check.mjs, paid/hooks/decision-check.mjs -->
+- **A Pro-only ask no longer holds up your work.** Ask Ownercode Free for something only Pro does and it says so in one line, once, then helps with it as a normal task. A plain request to build or fix something is just a task. <!-- paid/free-pack/skills/pro-only/SKILL.md -->
+- **The plugin explains itself.** Its own README now lists every file it writes, every script it runs and that it sends no data anywhere. <!-- paid/free-pack/PLUGIN-README.md -->
+
+### What you must do
+- Nothing. Update the plugin as usual.
+
 ## 0.30.0-free (2026-12-04)
 
 ### For you, the owner

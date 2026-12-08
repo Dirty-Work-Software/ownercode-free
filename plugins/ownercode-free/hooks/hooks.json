@@ -9,6 +9,26 @@
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guards.mjs\""
           }
         ]
+      },
+      {
+        "matcher": "AskUserQuestion|mcp__.*__request_decision",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/decision-check.mjs\"",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lead-check.mjs\"",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -19,6 +39,16 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/task-page-refresh.mjs\"",
             "timeout": 120
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/repo-check.mjs\"",
+            "timeout": 60
           }
         ]
       }

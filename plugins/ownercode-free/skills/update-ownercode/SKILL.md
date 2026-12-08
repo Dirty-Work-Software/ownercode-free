@@ -14,8 +14,27 @@ the settings, `docs/`, `tasks/README.md`) change only when this runs.
    changed and each thing they must do. Then run, from the project root:
    `node "<plugin-root>/scripts/starter.mjs" sync`
 2. Files the owner never edited are replaced, and new files are added. Tell the
-   owner which, in one line each.
-3. For each `CHANGED BY YOU, NOT OVERWRITTEN` file, the output shows exactly
+   owner which, in one line each. `updated AGENTS.md (the kit's rules block...)`
+   means the kit's rules were brought in and every line of theirs outside the
+   block was kept: say so in one line.
+   **AGENTS.md with no kit-rules block yet** (sync says so): move it to the new
+   layout once, without asking, because it only moves text. Take the kit's
+   `starter/AGENTS.md`. Above its start marker, keep the project's own parts
+   from their copy: the title and summary, Project State, How to run it, the
+   Folder Map. Into "This project's own rules", move every rule of theirs that
+   the kit's block does not hold word for word, with its tag and date: a rule
+   they added, and a kit rule they changed (name the kit rule it changes).
+   Below the marker, the kit's block exactly as shipped. A long part an earlier
+   session moved out of `AGENTS.md` into another file (such as `docs/rules.md`)
+   is handled the same way: its own rules come back into "This project's own
+   rules", or stay in that file with a pointer from there; kit text in it is
+   deleted, because the block now holds the current version. Show the owner
+   the list of their rules you kept, then run
+   `node "<plugin-root>/scripts/starter.mjs" accept AGENTS.md`.
+3. An edit inside the kit-rules block of `AGENTS.md` (sync names it): move
+   that edit into "This project's own rules", put the block back as shipped,
+   and run sync again.
+   For each other `CHANGED BY YOU, NOT OVERWRITTEN` file, the output shows exactly
    what the kit changed. When a change only replaces kit text their copy
    still holds word for word (a kit rule in `AGENTS.md`, such as "Replies
    to the owner"), bring it in without asking and say so in one line. For
@@ -61,3 +80,5 @@ the settings, `docs/`, `tasks/README.md`) change only when this runs.
 | security-hunter, security-refuter (agents) | security-finder, security-double-check |
 
 The `microsite` skill left the product in the same release.
+
+7. **Design tokens and the contrast test (Ownercode Pro only).** Sync adds `tests/unit/contrast.test.ts` to a project that has the test runner (vitest in `package.json`). It reads the colours and the contrast pairs from a fenced `tokens` block in the project's `DESIGN.md`. If the project has a `DESIGN.md` with no such block, the look check (launch-check skill) now says "colours and fonts cannot be checked until DESIGN.md has a tokens block". Run the `design` skill's Finish step to write the block from the theme file (its `templates/DESIGN.md` shows the shape), and keep the pairs from any older contrast test in it. A project that already has its own `tests/unit/contrast.test.ts` shows up under step 3 as a file it changed: bring the new test in, move its pairs into the block, then `accept` it. A project with no test runner runs `scripts/contrast-check.mjs` from the launch-check skill instead.
