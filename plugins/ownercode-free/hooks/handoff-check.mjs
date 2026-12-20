@@ -37,7 +37,6 @@
 //
 // Input it cannot read (stdin, the transcript) lets the stop through and says
 // so on stderr: a check that could not run must not look like a pass.
-// Claude Code only: Codex has no stop event in this plugin's wiring.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 

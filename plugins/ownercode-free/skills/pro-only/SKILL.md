@@ -4,7 +4,7 @@ description: Use when the owner asks what Ownercode Free can do, or asks Ownerco
 ---
 # A Pro-only ask
 
-Ownercode Free organizes a project: the rules, the docs, the task list and the safety guards. Planning and building the business app is Ownercode Pro.
+Ownercode Free organizes a project: the rules, the docs and the task list. Planning and building the business app is Ownercode Pro.
 
 Say this one line, word for word, once in the session:
 

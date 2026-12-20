@@ -1,7 +1,4 @@
 {
-  "env": {
-    "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0"
-  },
   "permissions": {
     "allow": [
       "Bash(pnpm run *)",
@@ -33,52 +30,13 @@
       "Edit(/AGENTS.md)",
       "Read(**)"
     ],
-    "ask": [
-      "Bash(rm -r*)",
-      "Bash(rm -R*)",
-      "Bash(rm -f*)",
-      "Bash(rm --recursive*)",
-      "Bash(rm --force*)",
-      "Bash(rm *.wrangler*)",
-      "Bash(rm *.sqlite*)",
-      "PowerShell(Remove-Item *)"
-    ],
     "deny": [
-      "Bash(rm -rf /*)",
-      "Bash(rm -rf ~*)",
-      "Bash(rm -rf .git*)",
-      "Bash(rm -rf .claude*)",
-      "Bash(rm -rf .ownercode*)",
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(./.dev.vars)",
       "Read(./.dev.vars.*)",
       "Read(./**/*credentials*.json)",
-      "Read(./**/*service-account*.json)",
-      "Edit(./.env)",
-      "Edit(./.env.*)",
-      "Edit(./.dev.vars)",
-      "Edit(./.dev.vars.*)",
-      "Bash(* .env)",
-      "Bash(* .env.*)",
-      "Bash(* .dev.vars)",
-      "Bash(bash -c *cat*env*)",
-      "Bash(bash -c *readFileSync*)",
-      "Bash(sh -c *cat*env*)",
-      "Bash(pwsh -c *.env*)",
-      "Bash(powershell -c *.env*)"
-    ]
-  },
-  "hooks": {
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node .ownercode/check-guards.mjs"
-          }
-        ]
-      }
+      "Read(./**/*service-account*.json)"
     ]
   },
   "enabledPlugins": {

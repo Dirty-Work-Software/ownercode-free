@@ -2,6 +2,70 @@
 
 Newest first. Each release says what changed and what you must do. After an update, ask the agent: "What changed in Ownercode Free, and what must I do?"
 
+## 0.40.0-free (2026-12-20)
+
+### For you, the owner
+- **Far fewer safety stops: Ownercode keeps one guard, for your live data.** The agent no longer stops itself on skipped git checks, discarded work, merge shortcuts, secret files, other programs or git settings, and nothing re-tests the guards at every session start or checks them on every message you send. The one guard left blocks wiping your live database, emptying a live table or deleting your live site. Now built into Claude Code: auto mode, the default on paid plans, blocks force pushes, deleting files that were there before the session, and sending secrets out of your project. Ownercode still adds: a guard on your live customer data and live site. <!-- paid/hooks/guards.mjs, paid/hooks/self-check.mjs, paid/hooks/hooks.json, paid/free-pack/starter/AGENTS.md, tasks/archive/136-CODE-cut-safety-and-slow-steps.md; proof: https://code.claude.com/docs/en/auto-mode-config (default block list), https://claude.com/resources/articles/auto-mode-default-in-claude-code -->
+- **A turn ends when the work is done.** Re-running every ticked task check and holding the reply until the task page was published are gone; the task page is refreshed once, when a task closes. <!-- paid/hooks/hooks.json, paid/skills/tasks/SKILL.md -->
+- **Your project's settings are simpler.** Deleting files no longer asks you first; the settings keep one rule: the agent never reads your secret files. <!-- paid/starter/.claude/settings.json -->
+- **One session can work through several tasks.** The agent no longer tells you to start a new session after each task, no longer commits a task file on its own before starting, and writes a plan only for a bigger task. <!-- paid/skills/tasks/SKILL.md, paid/free-pack/starter/AGENTS.md -->
+- **Fewer stops around tasks.** A new task no longer waits for your OK and no longer gets its own save, and closing a task no longer writes a change log entry. <!-- paid/skills/tasks/SKILL.md -->
+- **Ownercode is for Claude Code only from this version.** If you use Ownercode in Claude Code, nothing changes in how you work, and your install page and emails show the Claude steps only. If you use it in OpenAI Codex: the version before this one was the last that works there. Codex updates plugins by itself when it starts, and this version has no Codex part, so expect the Ownercode skills and the guard to stop loading in Codex. Your project and every file Ownercode wrote stay yours and are not touched. To keep the guard and the updates, open the same project in Claude Code and install Ownercode there from your same link. <!-- task 111 (decided 2026-12-08, carried over from pull request 96 in task 136); scripts/paid.mjs, paid/free-pack/starter/AGENTS.md, paid/free-pack/skills/start/SKILL.md, paid/free-pack/README.md, paid/delivery/steps.mjs, paid/delivery/worker.mjs -->
+- **Your project's old Codex settings files are cleaned up for you.** Ownercode used to write two Codex files into each project (`.codex/hooks.json` and `.codex/rules/ownercode.rules`). The next update of your project's Ownercode files removes each one you never changed. One you changed is kept, named once, and is yours to keep or delete. No other file is ever removed. <!-- paid/package-scripts/starter.mjs, paid/skills/update-ownercode/SKILL.md -->
+
+### What you must do
+- In Claude Code: update the plugin as usual.
+- In Codex: move to Claude Code and install Ownercode there from your same link. Ownercode no longer loads in Codex after this update.
+
+## 0.39.0-free (2026-12-19)
+
+### For you, the owner
+- Nothing changed in Ownercode Free. This version only keeps Free numbered with Pro 0.39.0, whose new content map is Pro only.
+
+### What you must do
+- Nothing.
+
+## 0.38.0-free (2026-12-18)
+
+### For you, the owner
+- Nothing changed in Ownercode Free. This version only keeps Free numbered with Pro 0.38.0, whose new search checks (Cloudflare's crawler setting, Bing and ChatGPT AI numbers, what AI says about your business) are Pro only.
+
+### What you must do
+- Nothing.
+
+## 0.37.0-free (2026-12-17)
+
+### For you, the owner
+- Nothing changed in Ownercode Free. This version only keeps Free numbered with Pro 0.37.0, whose new missing-word check in the search measure is Pro only.
+
+### What you must do
+- Nothing.
+
+## 0.36.0-free (2026-12-16)
+
+### For you, the owner
+- Nothing changed in Ownercode Free. This version only keeps Free numbered with Pro 0.36.0, whose world-class bar for design, build and review is Pro only.
+
+### What you must do
+- Nothing.
+
+## 0.35.0-free (2026-12-14)
+
+### For you, the owner
+- Nothing changed in Ownercode Free. This version only keeps Free numbered with Pro 0.35.0, whose new search measure map grid is Pro only.
+
+### What you must do
+- Nothing.
+
+## 0.34.0-free (2026-12-12)
+
+### For you, the owner
+- **Updating your project's Ownercode files no longer interrupts your work or waits on you.** A busy session hands the update to a separate session of its own and goes on with its work, and the update always finishes in one go: files you changed are kept as they are, and what the kit changed in them is listed for you to take or leave. <!-- paid/package-scripts/starter.mjs, paid/hooks/project-notes.mjs, paid/skills/update-ownercode/SKILL.md -->
+
+### What you must do
+- In Claude Code: nothing. Update the plugin as usual.
+- In Codex: move to Claude Code and install Ownercode there from your same link. Ownercode no longer loads in Codex after this update.
+
 ## 0.33.0-free (2026-12-07)
 
 ### For you, the owner

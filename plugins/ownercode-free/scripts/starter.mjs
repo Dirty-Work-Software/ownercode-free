@@ -3,7 +3,7 @@
 // updates in without ever overwriting a file the owner changed.
 //
 //   node starter.mjs setup [project]        first time
-//   node starter.mjs sync [project]         after the plugin updated
+//   node starter.mjs sync [project]         after the plugin updated; always finishes
 //   node starter.mjs accept <file> [project]  "I merged the kit's change by hand"
 //   node starter.mjs selftest               prints nothing when healthy
 //
@@ -11,7 +11,8 @@
 // exactly as shipped, under .ownercode/base/. A project file that still
 // matches its base copy was never touched, so a new version may replace it.
 // A file that differs was edited, and sync only shows what the kit changed.
-// It never deletes a file, and never restores one the owner deleted.
+// It never restores a file the owner deleted. It deletes only a file the kit
+// itself retired by name (RETIRED below), and only an untouched copy.
 //
 // One exception to "edited means hands off": a file with a kit-rules block (AGENTS.md, between the
 // ownercode:kit-rules start and end markers). The block is the kit's, so sync replaces it whole and keeps
@@ -19,7 +20,7 @@
 // Why (task 104, 2026-12-06): every project fills in its AGENTS.md, so every AGENTS.md counted as edited, and a
 // kit rule fix (the best-of-both question rule) never reached projects that had it in an older form.
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, mkdtempSync, rmSync, rmdirSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -98,6 +99,24 @@ function apply(starter, project, extra = []) {
   return report;
 }
 
+// Files the kit no longer ships. 2026-12-09 (task 111): Ownercode is for Claude Code only, so the Codex project settings left.
+// Sync removes one only when the project's copy is still exactly what the kit wrote (it matches its base copy). A copy the
+// owner changed stays, and is named once. The list is by name, never worked out from "not in the starter": Free's starter
+// holds fewer files than Pro's, and a link that moves between the two must never lose a file that way.
+const RETIRED = ['.codex/hooks.json', '.codex/rules/ownercode.rules'];
+function retire(project, list = RETIRED) {
+  const out = { removed: [], yours: [] };
+  const prune = (p, stop) => { for (let d = dirname(p); d.length > stop.length; d = dirname(d)) { try { rmdirSync(d); } catch { break; } } };   // folders it left empty
+  for (const f of list) {
+    const basePath = join(project, STATE, 'base', f), base = read(basePath), cur = read(join(project, f));
+    if (base === null) continue;                          // the kit never wrote it here, or an earlier sync settled it
+    if (cur !== null && same(cur, base)) { rmSync(join(project, f)); prune(join(project, f), project); out.removed.push(f); }
+    else if (cur !== null) out.yours.push(f);
+    rmSync(basePath); prune(basePath, join(project, STATE, 'base'));   // either way the kit is done with it, so it is said once
+  }
+  return out;
+}
+
 // Free and Pro became one plugin, ownercode (2026-12-02); Pro was ownercode-pro. Sync renames the plugin in the
 // project's own files and in their base copies alike, so an untouched file still matches its base and is replaced,
 // and an edited one keeps the owner's edits with only the name changed. The .ownercode-pro/ folder keeps its name.
@@ -122,7 +141,8 @@ function accept(starter, project, f) {
 }
 
 function version() {
-  return JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8')).version;
+  const m = read(join(PLUGIN, '.claude-plugin', 'plugin.json'));   // the source folder has none: its selftest runs as "dev"
+  return m ? JSON.parse(m).version : 'dev';
 }
 
 function run(cmd, args) {
@@ -139,16 +159,19 @@ function run(cmd, args) {
   }
   for (const f of cmd === 'sync' ? renameOld(starter, project) : []) console.log(`renamed   ${f} (ownercode-pro is now ownercode)`);
   const r = apply(starter, project, cmd === 'sync' ? appFiles(project) : []);
-  // Only a finished sync counts as current, so the session-start reminder
-  // keeps coming back until every changed file is merged or accepted.
-  if (!r.conflicts.length) put(join(project, STATE, 'version'), version() + '\n');
   for (const f of r.written) console.log(`wrote     ${f}`);
   for (const f of r.blocks) console.log(`updated   ${f} (the kit's rules block; your lines outside it are kept)`);
   for (const f of r.kept) console.log(`skipped   ${f} (you deleted it; not restored)`);
+  if (cmd === 'sync') {
+    const gone = retire(project);
+    for (const f of gone.removed) console.log(`removed   ${f} (Ownercode no longer ships it, and you never changed it)`);
+    for (const f of gone.yours) console.log(`kept      ${f} (yours: you changed it. Ownercode no longer ships or updates it, so keep it or delete it as you like)`);
+    return finishSync(starter, project, r);
+  }
+  // setup: a file that was already there is shown in full, and setup counts as done only once none is left.
+  if (!r.conflicts.length) put(join(project, STATE, 'version'), version() + '\n');
   for (const c of r.conflicts) {
     console.log(`\nCHANGED BY YOU, NOT OVERWRITTEN: ${c.f}`);
-    if (c.inBlock) console.log('An edit inside the kit-rules block. Move it above the start marker (into "This project\'s own rules"), put the kit\'s block back as it was, then run sync again.');
-    else if (kitBlock(read(join(starter, c.f))) && !kitBlock(read(join(project, c.f)))) console.log('Your copy has no kit-rules block yet. The update-ownercode skill moves it to the new layout once: your own lines above the block, the kit\'s block below.');
     console.log(c.diff || '(no text difference)');
   }
   if (r.conflicts.length) {
@@ -157,6 +180,34 @@ function run(cmd, args) {
     return 1;
   }
   console.log(r.written.length || r.blocks.length ? `Ownercode starter ${version()} is in place.` : `Up to date: Ownercode starter ${version()}.`);
+  return 0;
+}
+
+// A sync always finishes. A file the owner changed is kept as it is; what the kit changed in it goes to
+// .ownercode/kit-changes.md, and .ownercode/version moves on anyway, so the session-start note stops.
+// Why (2026-12-08): sync used to stop on such files and hold the version back. In a client project that left
+// renamed files unsaved mid-update, a "waiting on you" item for the owner, and the same note at every session start.
+const CHANGES = 'kit-changes.md';
+const BIG = 20000;   // a diff this long (a page the project rebuilt as its own) is pointed to, not copied
+function finishSync(starter, project, r) {
+  put(join(project, STATE, 'version'), version() + '\n');
+  const file = join(project, STATE, CHANGES);
+  for (const c of r.conflicts) console.log(`kept      ${c.f} (yours; what the kit changed is in ${STATE}/${CHANGES})`);
+  if (!r.conflicts.length) {
+    if (existsSync(file)) rmSync(file);
+    console.log(r.written.length || r.blocks.length ? `Ownercode starter ${version()} is in place.` : `Up to date: Ownercode starter ${version()}.`);
+    return 0;
+  }
+  const parts = r.conflicts.map((c) => {
+    const why = c.inBlock ? 'An edit inside the kit-rules block. Move it above the start marker (into "This project\'s own rules"), put the kit\'s block back as it was, then run sync again.\n\n'
+      : kitBlock(read(join(starter, c.f))) && !kitBlock(read(join(project, c.f))) ? 'Your copy has no kit-rules block yet. The update-ownercode skill moves it to the new layout once: your own lines above the block, the kit\'s block below.\n\n' : '';
+    const body = !c.diff ? '(no text difference)'
+      : c.diff.length > BIG ? `(${Math.round(c.diff.length / 1024)} KB of changes, too long to copy here. The kit's version is starter/${c.f} in the plugin: compare the two.)`
+      : '```diff\n' + c.diff.trimEnd() + '\n```';
+    return `## ${c.f}\n\n${why}${body}\n`;
+  });
+  put(file, `# What the kit changed in files you changed\n\nOwnercode ${version()}. Your files were not touched. Each part is an offer, not a task: bring in what you want by hand, then run \`node <plugin>/scripts/starter.mjs accept <file>\` and sync again, and that part goes away. Sync rewrites this file each time.\n\n${parts.join('\n')}`);
+  console.log(`Ownercode starter ${version()} is in place. ${r.conflicts.length} file(s) you changed were kept as they are; nothing waits on you.`);
   return 0;
 }
 
@@ -190,9 +241,35 @@ function selftest() {
     check(String(read(join(p, 'docs/new.md'))) === 'brand new\n', 'sync did not add a new kit file');
     check(!existsSync(join(p, 'docs/gone.md')) && r.kept.includes('docs/gone.md'), 'sync restored a file the owner deleted');
 
+    // A sync always finishes: the owner's file kept, the version moved on, the kit's change written down.
+    const quiet = (fn) => { const log = console.log; console.log = () => {}; try { return fn(); } finally { console.log = log; } };
+    const changes = join(p, STATE, CHANGES);
+    check(quiet(() => finishSync(v2, p, apply(v2, p))) === 0, 'sync stopped on a file the owner changed');
+    check(String(read(join(p, STATE, 'version'))) === version() + '\n', 'sync held the version back over a file the owner changed');
+    check(String(read(join(p, 'AGENTS.md'))) === 'rules 1\nmy own rule\n' && /## AGENTS\.md[^]*-rules 1\n\+rules 2/.test(String(read(changes))), 'sync did not write the kit\'s change down, or touched the owner\'s file');
+
     accept(v2, p, 'AGENTS.md');
+    quiet(() => finishSync(v2, p, apply(v2, p)));
+    check(!existsSync(changes), 'the kit-changes file stayed after the last file was accepted');
     r = apply(v2, p);
     check(!r.conflicts.length && !r.written.length, 'sync kept reporting a file after accept');
+
+    // A file the kit retired: an untouched copy goes, a changed copy stays and is said once, and no other file is touched.
+    const o1 = join(tmp, 'o1'), o2 = join(tmp, 'o2'), op = join(tmp, 'retired');
+    for (const f of ['.codex/hooks.json', '.codex/rules/ownercode.rules', 'docs/left.md']) put(join(o1, f), `${f} 1\n`);
+    put(join(o1, 'AGENTS.md'), 'rules\n'); put(join(o2, 'AGENTS.md'), 'rules\n');
+    apply(o1, op);
+    writeFileSync(join(op, '.codex/rules/ownercode.rules'), 'my own rule\n');
+    apply(o2, op);
+    let gone = retire(op);
+    check(gone.removed.join() === '.codex/hooks.json' && !existsSync(join(op, '.codex/hooks.json')), 'sync did not remove an untouched file the kit retired');
+    check(gone.yours.join() === '.codex/rules/ownercode.rules' && String(read(join(op, '.codex/rules/ownercode.rules'))) === 'my own rule\n', 'SYNC DELETED AN OWNER EDIT of a file the kit retired');
+    check(existsSync(join(op, 'docs/left.md')), 'sync deleted a file that is not on the retired list');
+    check(!existsSync(join(op, STATE, 'base', '.codex')), 'sync kept the base copy of a retired file');
+    gone = retire(op);
+    check(!gone.removed.length && !gone.yours.length, 'sync named a retired file twice');
+    const oq = join(tmp, 'retired-clean'); apply(o1, oq); apply(o2, oq); retire(oq);
+    check(!existsSync(join(oq, '.codex')) && existsSync(join(oq, 'AGENTS.md')), 'sync left the empty folder of the retired files');
 
     // The kit-rules block: replaced whole, the owner's lines outside it kept; an edit inside it stops sync.
     const k1 = join(tmp, 'k1'), k2 = join(tmp, 'k2'), kp = join(tmp, 'kitblock');

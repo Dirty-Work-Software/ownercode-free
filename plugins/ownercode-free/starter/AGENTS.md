@@ -2,7 +2,7 @@
 
 <!-- This file, and every file Ownercode writes into this project, belongs to the owner: use, change, share or sell it with no conditions. The kit's license covers only the kit itself. -->
 
-<!-- Everything above the kit-rules marker is this project's own: its summary, state, folder map and rules. The block below the marker is the kit's rules, which each Ownercode update replaces whole. It is loaded every session by Claude Code (through CLAUDE.md) and by Codex. -->
+<!-- Everything above the kit-rules marker is this project's own: its summary, state, folder map and rules. The block below the marker is the kit's rules, which each Ownercode update replaces whole. It is loaded every session by Claude Code (through CLAUDE.md). -->
 
 One paragraph: what this project is, who uses it, and what it must do next. Fill it in with the owner the first time you work here.
 
@@ -12,7 +12,7 @@ Nothing recorded yet. Update this line when something ships (date, what).
 
 ## Folder Map
 
-- `AGENTS.md` — these rules. `CLAUDE.md` only points here, so Claude Code and Codex read the same rules.
+- `AGENTS.md` — these rules. `CLAUDE.md` only points here; that is how Claude Code loads them.
 - `docs/` — what the project knows: decisions, how-tos, notes a later session needs. See `docs/README.md`.
 - `tasks/` — the task list, one file per task. Format in `tasks/README.md`.
 - `.ownercode/` — Ownercode's own bookkeeping (the version, a copy of each file it wrote). Commit it; do not edit it.
@@ -35,22 +35,19 @@ Rules this project learned and rules the owner set, each with its date. Where on
 
 ## Working Rules
 
-- **Every session works one task from `tasks/`.** Start with the `tasks` skill, mode next. Tick criteria only with proof. If you stop before done, write a `NEXT:` note in the task and commit it. Close with mode close. Work found on the way becomes a new task (mode new), not a detour. `[check: the plugin's stop hook re-runs each ticked check: command]`
+- **Work comes from `tasks/`.** The `tasks` skill picks the next task (mode next), adds found work as a new task (mode new) and closes a finished one (mode close). Tick criteria only with proof. If you stop before done, write a `NEXT:` note in the task and commit it. One session can work several tasks in a row. `[advisory]`
 - **A real decision goes through the question tool**, with your pick first and each option's pros and cons in plain words. Look first for one option that gets the pros of all: it is real only when you can name the specific benefit that makes it better than the best single option, worth its extra work ("do all" or "one now, one later" passes only with such a benefit). When none exists, say so in one line. If there is no question tool, ask in your reply as a short numbered list.
 - **Anything about money is the owner's decision.** Ask, even when one answer looks obvious.
 - Commit per working state. Prefer `git add <paths>` over `-A`.
-- Never read or commit `.env` or anything that looks like a key. `[gate: Ownercode plugin, secret guard]`
-- Never `--no-verify`, never `git reset --hard` over unsaved edits, never throw work away (`git clean -f`, `git branch -D`, a force-push to `main`). `[gate: Ownercode plugin guards]`
-- Never change machine-wide settings: no `git config --global`, no global installs. `[gate: Ownercode plugin, global-config guard, for git]`
-- **When a guard blocks you:** do not look for another way to run it. If the block names a safe way round, take it and say so.
-- The guards check themselves at session start and say nothing when healthy. If a message says the Ownercode safety guards are off, stop and tell the owner before any other work. `[gate: plugin self-check, and .ownercode/check-guards.mjs]`
-- **Codex only:** a Codex session with working guards starts with the line `Ownercode safety guards: on.` If it did not, tell the owner: type `/hooks`, trust the Ownercode hooks, then restart.
+- Never read or commit `.env` or anything that looks like a key, and never ask for a key's value in chat. `[gate: .gitignore and the .claude/settings.json deny list]`
+- **Never wipe live data** (a remote `DROP`, `TRUNCATE`, `DELETE` with no `WHERE`, a `wrangler ... delete`). If the owner truly wants one, ask in chat first. `[gate: Ownercode plugin, live-data guard]`
+- Everything else that could go wrong in git or on this computer (force pushes, deleted files, leaked secrets) is Claude Code's own job: its auto mode blocks them. Do not add your own red tape on top.
 - After an owner correction, add a dated line to `tasks/lessons.md`: what went wrong, what the owner wanted. A correction that changes a kit rule also goes in "This project's own rules", naming the kit rule.
 - Keep this file current: the summary, the state line, the folder map and this project's own rules, all above the kit-rules marker. Never edit inside the kit-rules block: each update replaces it.
 
 ## Agent Setup
 
-The Ownercode Free plugin supplies these skills and the safety guards, in Claude Code and in Codex. In Claude Code a skill runs as `/ownercode:<name>`; in Codex as `$ownercode:<name>`.
+The Ownercode plugin supplies these skills and the live-data guard. A skill runs as `/ownercode:<name>`.
 
 - `tasks` — the task list, in three modes: next, new, close. See `tasks/README.md`.
 - `update-ownercode` — bring in newer Ownercode files after the plugin updates. Never overwrites a file you changed.

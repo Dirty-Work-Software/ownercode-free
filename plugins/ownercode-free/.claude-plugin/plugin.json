@@ -1,7 +1,7 @@
 {
   "name": "ownercode",
-  "version": "0.33.0-free",
-  "description": "Organizes any project: rules for your agent, a docs folder, a task list with an optional web page, and nine safety guards.",
+  "version": "0.40.0-free",
+  "description": "Organizes any project: rules for your agent, a docs folder, a task list with an optional web page, and a guard that keeps your live data from being wiped.",
   "author": {
     "name": "Dirty Work Software"
   },
