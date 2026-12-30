@@ -4,6 +4,16 @@ description: Set up Ownercode Free in this project. Writes the organizer files o
 ---
 # Set up Ownercode Free
 
+## First, Git and Node.js
+Ownercode installs what the computer is missing, so the buyer never has to (their install steps say so). Skip this in a cloud session. Run `git --version` and `node --version`, in PowerShell when there is no Bash. Git is there and Node.js is 22.18 or newer: say nothing and go on. If not:
+1. Say it in one plain line: "Your computer needs two free programs, Git and Node.js. I am installing them now. If your computer asks to allow changes, click Yes." Do not ask first: sending start was the yes. Install only what is missing or too old.
+2. Windows: `winget install --id Git.Git -e --source winget --silent --accept-package-agreements --accept-source-agreements`, then the same with `OpenJS.NodeJS.LTS`. Give each command 10 minutes. No winget: download the installer from git-scm.com or nodejs.org and open it for the owner.
+   Mac: `xcode-select --install` for Git, and tell the owner to click Install in the window it opens. For Node.js, download the LTS `.pkg` from nodejs.org and `open` it for the owner to click through. Never ask for a password in the chat; the computer's own window asks.
+   Node.js that came from a version manager (nvm, fnm, Volta): use that manager instead.
+3. Check each one by its full path (Windows: `C:\Program Files\Git\cmd\git.exe`, `C:\Program Files\nodejs\node.exe`), because this session does not see new programs yet. If one failed, say which, and give the owner its download link.
+4. Stop here and write no project file yet: the live-data guard runs on Node.js and starts only after a restart. End with: "Both are in. Restart your computer, open Claude, click Code, then New, pick this same folder, and send /ownercode:start again."
+
+## The project files
 The plugin gives you the skills and the live-data guard. This writes the files the project itself keeps: `AGENTS.md` (the rules), `CLAUDE.md` (points to it), `docs/`, `tasks/`, `.gitignore`, `.gitattributes`, and the Claude Code settings (`.claude/settings.json`). It writes no app and no code.
 
 1. The plugin root is two levels above this skill's folder (the folder that holds this SKILL.md). From the project root, run:

@@ -2,6 +2,47 @@
 
 Newest first. Each release says what changed and what you must do. After an update, ask the agent: "What changed in Ownercode Free, and what must I do?"
 
+## 0.45.0-free (2026-12-30)
+
+### For you, the owner
+- **Ownercode now installs Git and Node.js for you.** Before, you had to get both yourself first. Now you install Ownercode, send `/ownercode:start`, and it adds whatever your computer is missing. <!-- paid/free-pack/skills/start/SKILL.md, paid/delivery/pack.mjs; tasks/141-CODE-easier-onboarding.md -->
+
+### What you must do
+- Nothing.
+
+## 0.44.0-free (2026-12-29)
+
+### For you, the owner
+- Nothing changed in Ownercode Free. This version only keeps Free numbered with Pro 0.44.0, whose tablet check and list design rules are Pro only.
+
+### What you must do
+- Nothing.
+
+## 0.43.0-free (2026-12-23)
+
+### For you, the owner
+- Nothing changed in Ownercode Free. This version only keeps Free numbered with Pro 0.43.0, whose weekly search watch is Pro only.
+
+### What you must do
+- Nothing.
+
+## 0.42.0-free (2026-12-23)
+
+### For you, the owner
+- Nothing changed in Ownercode Free. This version only keeps Free numbered with Pro 0.42.0, whose new AI search numbers and Search Console connection are Pro only.
+
+### What you must do
+- Nothing.
+
+## 0.41.0-free (2026-12-21): shorter rules
+
+### For you, the owner
+- **Your project's rules are shorter.** The rule file every session reads first (`AGENTS.md`) is about a fifth shorter, so each session spends less of its memory on rules before it starts on your work. The rules themselves are the same; repeats and leftovers are gone. <!-- paid/free-pack/starter/AGENTS.md; tasks/archive/137-CODE-rules-cleanup-v3-heavy.md -->
+- **Every command now goes through auto mode's check.** Your project's settings no longer hold a list of commands that skipped the check (that list let a deploy or a branch delete through unchecked). If you use auto mode, nothing changes in how you work. If you don't, Claude asks you before more commands. The settings also stop the agent from skipping your project's commit checks. Now built into Claude Code: auto mode checks every command before it runs and blocks the risky ones. Ownercode still adds: the rule that the agent never reads your secret files, and the rule that it never skips your commit checks. <!-- paid/starter/.claude/settings.json; tasks/archive/137-CODE-rules-cleanup-v3-heavy.md; proof: https://code.claude.com/docs/en/permission-modes, https://code.claude.com/docs/en/auto-mode-config -->
+
+### What you must do
+- Update the plugin as usual.
+
 ## 0.40.0-free (2026-12-20)
 
 ### For you, the owner

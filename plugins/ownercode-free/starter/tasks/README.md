@@ -27,14 +27,14 @@ updated: 2026-09-21
 Two or three sentences a non-coder understands. What this gives the owner when done.
 
 ## Owner rules
-What the owner decided that this task must follow, copied word for word from the interview or the plan: prices, what a button charges, schedules, who may see what. Write "none" if nothing applies. The builder follows these exactly and asks about anything they do not cover. When one of them blocks a better design, the builder shows the owner the better option and asks if the rule still stands (`AGENTS.md`, "An owner rule is not a wall").
+What the owner decided that this task must follow, copied word for word from the interview or the plan: prices, what a button charges, schedules, who may see what. Write "none" if nothing applies. The builder follows these exactly and asks about anything they do not cover. When one of them blocks a better design, the builder shows the owner the better option and asks if the rule still stands (`AGENTS.md`, "The best design wins").
 
 ## Description
 What needs to happen and why. Enough that a fresh session with no memory can start.
 
 ## Acceptance Criteria
 - [ ] Each line is one checkable thing. Tick it only with proof (a command that passed, a URL that renders).
-- [ ] The build passes. check: `pnpm run build`   (tick it, and Claude Code re-runs the command at each turn end until the task closes)
+- [ ] The build passes. check: `pnpm run build`
 - [ ] One smoke test covers the new screen or endpoint.
 
 ## Notes
@@ -79,15 +79,15 @@ A repo with a board page adds `tasks/board/board.config.json`:
 { "url": "https://claude.ai/artifact/<id>", "page": "tasks/board/board.html", "sync": "node scripts/task-board.mjs", "files": { "board.json": "tasks/board/board.json" }, "inbox": ["requests", "answers"] }
 ```
 
-`url` is the page's Artifact address, `page` its HTML file, `sync` the command that rebuilds its data, `files` the data published with it, `inbox` the page's collections you write to. The kit's own page is `tasks/board/board.html` with `node tasks/tasks.mjs page` as its sync and no inbox; the `tasks` skill makes the manifest the first time, unless the owner turned the task page off in the plugin's settings. A repo may bring its own page and sync script instead. With the file, Claude Code runs `sync` after each task file edit, and a session in the primary checkout that changed task files must read the inbox and publish the page before it stops (the `tasks` skill says how). A session in a git worktree (a helper) never reads or marks the inbox and never publishes; the check is silent there. With no file, nothing happens.
+`url` is the page's Artifact address, `page` its HTML file, `sync` the command that rebuilds its data, `files` the data published with it, `inbox` the page's collections you write to. The kit's own page is `tasks/board/board.html` with `node tasks/tasks.mjs page` as its sync and no inbox; the `tasks` skill makes the manifest the first time, unless the owner turned the task page off in the plugin's settings. A repo may bring its own page and sync script instead. With the file, the page is refreshed and published when a task closes, and only a session in the primary checkout reads the inbox and publishes (the `tasks` skill says how). A session in a git worktree (a helper) never reads or marks the inbox and never publishes. With no file, nothing happens.
 
-Many sessions at once (one project-manager, helpers in the same folder or in clones): add `"owner": "session"` to the file and claim the board from the publishing session with `git config ownercode.boardOwner <its session id>` (the `tasks` skill gives the exact command). Then only that session must read the inbox and publish; every other session ends with one printed line. The claim lives in `.git/config`, so it is never committed and a clone has none.
+Many sessions at once (one project-manager, helpers in the same folder or in clones): add `"owner": "session"` to the file and claim the board from the publishing session with `git config ownercode.boardOwner <its session id>` (the `tasks` skill gives the exact command). Then only that session reads the inbox and publishes. The claim lives in `.git/config`, so it is never committed and a clone has none.
 
 The sync command's contract: its summary goes to stdout, which stays hidden when it works. Anything a session must see (a warning, a task in no group, a missing dependency) goes to stderr: Claude Code shows it to the agent even when the command exits 0. A failure exits non-zero, and its last lines are shown.
 
 ## Rules
 
-- One task per session. Two tasks in one session is how context runs out with both half done.
+- One session can work several tasks in a row.
 - A criterion is ticked with proof or it is not ticked. A criterion may end with check: and a command in backticks. A tick on such a criterion is the claim that the command passed.
 - When the owner says "skip" (or "not now", "later") about a task that also holds work you can do now, move only the owner-only step (the launch, an account) to a new task and finish the rest. Otherwise, set `status: skipped`, add a dated note with their words, and commit. When a task waits on something only the owner can do, set `status: blocked` and say what it waits for. To bring one back, the owner names it; set it to `pending`.
 - Never edit a task's `id` or filename. Numbers only go up. Next number = highest number in `tasks/` and `tasks/archive/` plus one. Take it with `node tasks/tasks.mjs next-number KIND-short-slug`: it creates the file at once, so two sessions never get the same number.
