@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,6 +79,7 @@ test('a Claude project: both checks read the message a tool posted, not only the
   assert.equal(decide({ input: {}, transcript: jsonl([prompt('a'), posted('Ready for review.'), prompt('b'), said('🟡 Working on it.')]) }), null);
   const other = { type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'b', name: 'Bash', input: { text: 'ready for review', command: 'ls' } }] } };
   assert.equal(sentReplies(thisTurn(jsonl([prompt('x'), other]))).length, 0);
+  assert.equal(decide({ input: { last_assistant_message: DOABLE }, transcript: t(posted('Done.')) }), null);
   // Both at once: one block carries both reasons.
   const both = decide({ input: {}, transcript: t(posted(DOABLE.replace('https://example.com', 'the site') + '\nIt is ready for review.'), said('Posted.')) });
   assert.match(both, /Hand-off check/); assert.match(both, /Ready check/);
@@ -100,6 +101,9 @@ test('the command line: blocks with JSON, silent otherwise, never crashes on bad
   let r = spawnSync(process.execPath, [hook], { input: JSON.stringify({ transcript_path: tp }), encoding: 'utf8' });
   assert.equal(r.status, 0);
   assert.equal(JSON.parse(r.stdout).decision, 'block');
+  const bom = spawnSync(process.execPath, [hook], { input: '\uFEFF' + JSON.stringify({ transcript_path: tp }), encoding: 'utf8' });
+  assert.equal(bom.stderr, '');
+  assert.equal(JSON.parse(bom.stdout).decision, 'block');
   r = spawnSync(process.execPath, [hook], { input: JSON.stringify({ transcript_path: tp, stop_hook_active: true }), encoding: 'utf8' });
   assert.equal(r.stdout, '');
   r = spawnSync(process.execPath, [hook], { input: 'not json', encoding: 'utf8' });
@@ -110,6 +114,10 @@ test('the command line: blocks with JSON, silent otherwise, never crashes on bad
   assert.match(r.stderr, /skipped/);
   r = spawnSync(process.execPath, [hook], { input: JSON.stringify({ transcript_path: tp }), encoding: 'utf8', env: { ...process.env, OWNERCODE_HANDOFF_CHECK: 'off' } });
   assert.equal(r.stdout, '');
+  r = spawnSync(process.execPath, [hook], { input: JSON.stringify({ transcript_path: join(dir, 'missing.jsonl'), last_assistant_message: DOABLE }), encoding: 'utf8' });
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /cannot read the transcript/);
   // On the owner's computer a plain last message skips the transcript; in a cloud session the transcript is read for a posted message.
   const tp2 = join(dir, 't2.jsonl');
   writeFileSync(tp2, jsonl([prompt('x'), posted('The page is ready for review.'), said('Posted.')]));
@@ -119,5 +127,38 @@ test('the command line: blocks with JSON, silent otherwise, never crashes on bad
   r = spawnSync(process.execPath, [hook], { input: JSON.stringify({ transcript_path: tp2, last_assistant_message: 'Posted.' }), encoding: 'utf8', env: { ...local, CLAUDE_CODE_REMOTE: 'true' } });
   assert.match(JSON.parse(r.stdout).reason, /Ready check/);
   r = spawnSync(process.execPath, [hook], { input: JSON.stringify({ last_assistant_message: 'The quote form is ready for review.' }), encoding: 'utf8', env: local });
-  assert.match(JSON.parse(r.stdout).reason, /Ready check/);
+  const reason = JSON.parse(r.stdout).reason;
+  assert.match(reason, /Ready check/);
+  assert.equal(reason.includes('ship skill'), existsSync(new URL('../skills/ship/SKILL.md', import.meta.url)));
+});
+
+test('owner review and examples survive, deployment work still triggers the hand-off check', () => {
+  const step = text => ownerSteps('Your steps:\n1. ' + text)[0];
+  for (const text of [
+    'Open the chase and judge how the pursuit feels.',
+    'Click Search and tell me if the results feel right.',
+    'Would you add this to AGENTS.md?',
+    'Open and test the live feed filter.',
+    'Confirm we should add a project rule.',
+    'Would you add this rule to memory?',
+    'Run the build locally and judge the feel.',
+    'Do you want me to add this to AGENTS.md?\n```\nAlways hide weapons\n```',
+    'Open the scene and judge the pacing.\n```\nDusk chases\n```',
+    'Draft:\n```\nRemove the live feed\n```',
+    'Example:\n```css\n.open { display: flex }\n```',
+  ]) assert.equal(toolCanDo(step(text)), false, text);
+  assert.ok(toolCanDo(step('Deploy the review build.')));
+  const read = {type: 'assistant', message: {content: [{type: 'tool_use', id: 't', name: 'Read'}]}};
+  const afterRead = error => decide({input: {}, transcript: jsonl([prompt('x'), read, toolResult('blocked', error), said(DOABLE)])});
+  assert.match(afterRead(false), /Hand-off check/);
+  assert.equal(afterRead(true), null);
+  const shell = {type: 'assistant', message: {content: [{type: 'tool_use', id: 't', name: 'Bash'}]}};
+  const afterShell = msg => decide({input: {}, transcript: jsonl([prompt('x'), shell, toolResult(msg), said(DOABLE)])});
+  assert.match(afterShell('0 blocked, 4 passed'), /Hand-off check/);
+  assert.equal(afterShell('Permission denied'), null);
+  assert.ok(toolCanDo(step('Run this:\n```\nnpm test\n```')));
+  assert.ok(toolCanDo(step('Command:\n```sh\nnpm test\n```')));
+  const check = value => decide({input: {}, transcript: jsonl([prompt('x'), toolResult(value), said(DOABLE)])});
+  assert.match(check('the permission page shows one button'), /Hand-off check/);
+  assert.equal(check('x'.repeat(2100) + ' permission denied'), null);
 });

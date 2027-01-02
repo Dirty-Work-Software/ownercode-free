@@ -2,6 +2,23 @@
 
 Newest first. Each release says what changed and what you must do. After an update, ask the agent: "What changed in Ownercode Free, and what must I do?"
 
+## 0.48.0-free (2027-01-01)
+
+### For you, the owner
+- **Your brief stays in charge.** Ownercode now reminds Claude to keep the features, tone, buttons and data sources you asked for. It asks Claude to explain any limits, test what changed and get an independent review. <!-- paid/hooks/self-check.mjs -->
+- **One correction fixes the task.** A lasting rule needs your explicit request or two separate cases of the same problem. You can review a draft or try a screen without that feedback becoming an instruction to change it. <!-- paid/hooks/handoff-check.mjs, paid/starter/AGENTS.md -->
+
+### What you must do
+- Update Ownercode and start a new session.
+
+## 0.47.0-free (2027-01-01)
+
+### For you, the owner
+- No changes to Free in this release. <!-- paid/free-pack/ -->
+
+### What you must do
+- Nothing.
+
 ## 0.46.0-free (2027-01-01)
 
 ### For you, the owner

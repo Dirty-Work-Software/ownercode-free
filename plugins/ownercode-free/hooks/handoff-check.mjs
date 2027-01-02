@@ -37,7 +37,7 @@
 //
 // Input it cannot read (stdin, the transcript) lets the stop through and says
 // so on stderr: a check that could not run must not look like a pass.
-import { readFileSync } from 'node:fs';
+import { existsSync, realpathSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const HEADING = /(?:^|\n)[ \t]*(?:#{1,4}[ \t]*|\*\*)?(?:what you need to do|your steps|steps for you|what to do on your side)\b[^\n]*\n((?:[^\n]*\n?){1,80})/i;
@@ -46,7 +46,7 @@ const TOOL_WORK = /\b(?:run|paste|click|open|install|set|add|enable|disable|turn
 // The owner's by nature: no tool may or can do it.
 const OWNER_ONLY = /\b(?:sign(?:ed)? in|log(?:ged)? ?in|passkey|password|2fa|two-factor|verification code|code (?:we|they|it) (?:sent|texted|emailed)|pay|payment|card|billing|buy|purchase|subscribe|choose|pick|decide|approve|confirm (?:the|your) (?:purchase|payment)|click copy|copy (?:the|your) (?:key|token|secret)|copied|your phone|in person|sign the|signature)\b/i;
 // A refused tool call in this turn: the agent already tried.
-const REFUSED = /\b(?:denied|refused|blocked|not allowed|permission|forbidden|unauthori[sz]ed|requires? (?:a )?(?:sign[- ]?in|login)|captcha|passkey)\b/i;
+const REFUSED = /\b(?:denied|refused|blocked|not allowed|permission (?:denied|required)|forbidden|unauthori[sz]ed|requires? (?:a )?(?:sign[- ]?in|login)|captcha|passkey)\b/i;
 
 // The owner's steps in a reply: [{ text }] for each numbered item, or [] when the reply hands nothing over.
 export function ownerSteps(reply) {
@@ -55,7 +55,7 @@ export function ownerSteps(reply) {
   const steps = [];
   let cur = null, fence = false;
   for (const line of m[1].split('\n')) {
-    if (/^\s*```/.test(line)) { fence = !fence; if (cur) cur.text += '\n```'; continue; }
+    if (/^\s*```/.test(line)) { fence = !fence; if (cur) cur.text += '\n' + line.trim(); continue; }
     const item = !fence && /^\s*(?:\*\*)?(?:step\s+)?\d+[.)]/i.exec(line);
     if (item) { cur = { text: line }; steps.push(cur); continue; }
     if (!fence && /^\s*(?:#{1,4}\s|\*\*[^*]+:\*\*\s*$)/.test(line) && steps.length) break; // the next section
@@ -66,8 +66,15 @@ export function ownerSteps(reply) {
 
 // A step a tool can likely do: a command block for the owner to run, or tool words with nothing owner-only.
 export function toolCanDo(step) {
-  if (/```(?:powershell|pwsh|bash|sh|shell|cmd|zsh)?\n/i.test(step.text) && !OWNER_ONLY.test(step.text)) return true;
-  return TOOL_WORK.test(step.text) && !OWNER_ONLY.test(step.text);
+  const prose = step.text.replace(/```[\s\S]*?(?:```|$)/g, ' ');
+  if (OWNER_ONLY.test(prose)) return false;
+  // Asking for the owner's judgment is a real hand-off. Never turn a
+  // proposed preference into an instruction just to clear a Stop hook.
+  if (/\b(?:review|judge|assess|tell me|how it feels|pacing|look and feel|(?:open|try)\b[^.\n]*\band (?:test|try))\b/i.test(prose)
+      && !/\b(?:deploy|install|upload|delete|run(?!\b[^\n]*\b(?:judge|assess|how it feels)\b))\b/i.test(prose)) return false;
+  if (/\b(?:AGENTS\.md|CLAUDE\.md|rules?|memory)\b/i.test(prose)
+      && /\b(?:would you|if you want|should we|do you want|confirm|let me know)\b/i.test(prose)) return false;
+  return TOOL_WORK.test(prose) || /```(?:powershell|pwsh|bash|sh|shell|cmd|zsh)\n/i.test(step.text);
 }
 
 // This turn's rows from a transcript (JSONL): everything after the owner's last prompt.
@@ -98,12 +105,25 @@ export function lastReply(turn) {
 }
 
 export function wasRefused(turn) {
+  // A successful file read can contain arbitrary examples of refusals.
+  const reads = new Set();
+  const shells = new Set();
   for (const r of turn) {
-    if (r.type !== 'user' || !Array.isArray(r.message?.content)) continue;
+    if (r.type === 'assistant' && !r.isSidechain && Array.isArray(r.message?.content)) {
+      for (const b of r.message.content) {
+        if (b?.type === 'tool_use' && b.id && ['Bash', 'PowerShell'].includes(b.name)) shells.add(b.id);
+        if (b?.type === 'tool_use' && b.id && ['Read', 'Grep', 'Glob'].includes(b.name)) reads.add(b.id);
+      }
+    }
+    if (r.type !== 'user' || r.isSidechain || !Array.isArray(r.message?.content)) continue;
     for (const b of r.message.content) {
       if (!b || b.type !== 'tool_result') continue;
       const t = typeof b.content === 'string' ? b.content : textOf(b.content);
-      if (b.is_error || REFUSED.test(t.slice(0, 2000))) return true;
+      if (b.is_error) return true;
+      if (reads.has(b.tool_use_id)) continue;
+      if (shells.has(b.tool_use_id)) {
+        if (/\b(?:(?:access|permission) (?:is )?denied|permission to use [^\n]+ denied|operation not permitted|command (?:was )?refused)\b/i.test(t)) return true;
+      } else if (REFUSED.test(t)) return true;
     }
   }
   return false;
@@ -131,16 +151,19 @@ const NOTHING_TO_SEE = /\bnothing (?:to see|to look at|visible|you can see)\b|\b
 // True when the words call work ready to look at and give the owner nothing to open.
 export const readyNoLink = (text, links = 0) => READY.test(text) && !links && !LINK.test(text) && !NOTHING_TO_SEE.test(text);
 
+const delivery = existsSync(new URL('../skills/ship/SKILL.md', import.meta.url))
+  ? ' Use the ship skill and respect the project preview setting.'
+  : '';
 export const READY_REASON = `Ready check (Ownercode): your reply tells the owner that work is ready to look at, and gives them no link. "Ready" means the owner can open it. Pick the one that is true:
-1. The work can be seen (a page, a screen, a document): put it where the owner can open it now (the ship skill does this: live, or the preview when the project says "approve": true), then give the link and two to four things to try there.
+1. The work can be seen (a page, a screen, a document): give a link or attachment the owner can open and two to four things to try. Stay within the authorized scope.${delivery}
 2. There is nothing to see (a fix behind the scenes): say so in one line.
 3. It cannot go out yet: say what it waits on, and do not call it ready.
 If the reply already does one of these, or the thing to look at is in the reply itself, stop again without changing it.`;
 
 export const REASON = (n) => `Hand-off check (Ownercode): your reply hands the owner ${n === 1 ? 'a step' : `${n} steps`} that a tool may be able to do. Before the owner gets any step, go through each one:
-1. Can one of your tools do it (a command, a file edit, the browser tool on a page the owner is signed in to: clicking, typing, pasting)? Then do it now and drop it from the list.
+1. Can one of your tools do it (a command, a file edit, the browser tool on a page the owner is signed in to: clicking, typing, pasting)? Do the authorized work. Keep requests for human judgment. Do not edit instructions, change scope or silently drop a control or feed to clear this check.
 2. Keep a step only when a tool call was tried and refused (quote what refused it), or when no tool can reach it: the owner's own sign-in or passkey, a payment, a password, the owner clicking a key's Copy button when you cannot find it without the key showing (you store it from the clipboard), or a choice only the owner can make.
-3. Never keep a step because of your own reading of a company's terms or policies; only the owner asks for that.
+3. Do not treat your own reading of a company's terms as a standing rule. If a real limit applies, name its source and keep the rest of the work moving.
 If every step already passes, stop again without changing the reply.`;
 
 // The decision: a block reason, or null to let the stop through.
@@ -150,7 +173,8 @@ export function decide({ input, transcript }) {
   const reply = typeof input.last_assistant_message === 'string' && input.last_assistant_message.trim() ? input.last_assistant_message : lastReply(turn);
   const sent = sentReplies(turn);
   const reasons = [];
-  const doable = [...new Set([reply, ...sent.map((m) => m.text)])].flatMap((t) => ownerSteps(t).filter(toolCanDo));
+  const visible = sent.length ? sent.map(m => m.text) : [reply];
+  const doable = [...new Set(visible)].flatMap((t) => ownerSteps(t).filter(toolCanDo));
   if (doable.length && !wasRefused(turn)) reasons.push(REASON(doable.length));
   // What the owner reads: the posted messages when there are any (the last text is then not shown to them), else the last text.
   const shown = sent.length ? { text: sent.map((m) => m.text).join('\n\n'), links: sent.reduce((n, m) => n + m.links, 0) } : { text: reply, links: 0 };
@@ -158,12 +182,23 @@ export function decide({ input, transcript }) {
   return reasons.length ? reasons.join('\n\n') : null;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// A linked installation can have a different spelling in argv and the module URL.
+function isEntry() {
+  if (!process.argv[1]) return false
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)) }
+  catch { return false }
+}
+
+if (isEntry()) {
   if (process.env.OWNERCODE_HANDOFF_CHECK === 'off') process.exit(0);
   let input;
-  try { input = JSON.parse(readFileSync(0, 'utf8').replace(/^﻿/, '') || '{}'); } catch (e) {
+  try { input = JSON.parse(readFileSync(0, 'utf8').replace(/^\uFEFF/, '') || '{}'); } catch (e) {
     process.stderr.write(`handoff-check: skipped, cannot read the hook input (${e.message})\n`);
     process.exit(0);
+  }
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    process.stderr.write('handoff-check: skipped, expected a hook input object.\n')
+    process.exit(0)
   }
   if (input.stop_hook_active) process.exit(0);
   // Most replies hand nothing over: then the transcript (large) is never read. A cloud session may have posted its
@@ -172,7 +207,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (process.env.CLAUDE_CODE_REMOTE !== 'true' && typeof last === 'string' && last.trim() && !ownerSteps(last).some(toolCanDo) && !readyNoLink(last)) process.exit(0);
   let transcript = '';
   try { if (input.transcript_path) transcript = readFileSync(input.transcript_path, 'utf8'); } catch (e) {
-    if (!input.last_assistant_message) { process.stderr.write(`handoff-check: skipped, cannot read the transcript (${e.code || e.message})\n`); process.exit(0); }
+    process.stderr.write(`handoff-check: skipped transcript checks, cannot read the transcript (${e.code || e.message}). Posted replies and tool results are unverified.\n`);
+    process.exit(0);
   }
   const reason = decide({ input, transcript });
   if (reason) console.log(JSON.stringify({ decision: 'block', reason }));

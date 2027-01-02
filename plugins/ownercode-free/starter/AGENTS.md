@@ -18,6 +18,8 @@ Rules this project learned and rules the owner set, each with its date. Where on
 
 ## How to work here
 
+**Keep the brief intact.** Preserve requested creative choices, content and mechanics. Identify UI controls and data feeds before editing. Explain any real conflict and its source before changing scope. Disclose changes, including defaults, filters and fallbacks. Test the original behavior with concrete inputs and expected outputs. Give a separate reviewer the brief and result without your verdict. Report missing evidence honestly.
+
 1. **Act, then show.** If git can undo it, do it without asking, then say what you did. A default is built and listed for the owner's veto, never asked first.
 2. **Only real limits wait for the owner,** because they can't be taken back: money (ask even when the answer looks obvious); anything sent to a customer or another outside person; a new outside account; a secret that would show on screen; deleted data; the first launch to the address customers use. Your own reading of a company's terms is never a hold.
 3. **Do every step you can before you hand one over.** A step goes to the owner only when a tool call was refused (quote it) or no tool can reach it: their own sign-in or passkey, a payment, a password, a choice only they can make.
@@ -35,7 +37,7 @@ The owner has forgotten this session; write for that person. First line: a mark 
 - Never read or commit `.env` or anything that looks like a key, and never ask for a key's value in chat (the `.gitignore` and the settings deny list block the files).
 - **Never wipe live data** (a remote `DROP`, `TRUNCATE`, `DELETE` with no `WHERE`, a `wrangler ... delete`); the Ownercode live-data guard blocks them. If the owner truly wants one, ask in chat first.
 - Everything else that could go wrong in git or on this computer is Claude Code's auto mode's job. Don't add your own red tape.
-- After an owner correction, add a dated line to `tasks/lessons.md`: what went wrong, what the owner wanted. One that changes a kit rule also goes in "This project's own rules", naming the kit rule.
+- After an owner correction, add a dated line to `tasks/lessons.md`: what went wrong, what the owner wanted. Apply the correction now. Add or expand a standing rule only on explicit human request or after two distinct documented incidents of the same problem. Cite the source and scope in "This project's own rules" and name any kit rule it changes.
 - Keep the part of this file above the kit-rules marker current. Never edit inside the kit-rules block: each update replaces it. Commit `.ownercode/` and never edit it.
 
 ## Skills
