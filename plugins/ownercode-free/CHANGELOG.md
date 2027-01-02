@@ -2,6 +2,14 @@
 
 Newest first. Each release says what changed and what you must do. After an update, ask the agent: "What changed in Ownercode Free, and what must I do?"
 
+## 0.46.0-free (2027-01-01)
+
+### For you, the owner
+- **Your install page now has every step.** It shows how to get your computer ready, install Ownercode and start your first project. It also has common problems with their fixes, and tips for using Ownercode. Open it with your install link, or get the link again at https://pro.ownercode.dev/me. <!-- paid/delivery/worker.mjs (installPage), paid/delivery/steps.mjs -->
+
+### What you must do
+- Nothing.
+
 ## 0.45.0-free (2026-12-30)
 
 ### For you, the owner
